@@ -13,6 +13,18 @@ Preview clay 3D prints from G-code in a ’90s-inspired browser lab. [Open the l
 - **Export with FAWN.** The **Form Archive for Workshop Needs** exports the **Print preview** or the settled **VIC collapse** as binary STL, tessellated STEP (AP242), or textured OBJ. VIC collapse is available when VIC predicts a collapse with gravity enabled. It includes fallen clay, caps torn and unfinished bead ends, and excludes the rest of the planned toolpath after deposition stops. For either geometry, choose **Pre-fired** for as-printed dimensions or **Fired** to apply the selected clay body’s shrinkage. Geometry uses millimeters with the base at `Z0`. Slicers may need to merge intersecting bead volumes. Unzip the OBJ package before importing it. It contains the OBJ, MTL, and tileable PNG maps for base color, roughness, tangent-space normals, and an alternate height/bump channel. The maps reproduce the selected clay finish as 2D textures. Load the roughness, normal, and bump maps as non-color data if your importer asks.
 - **Keep files and settings local.** A browser worker reads and simulates G-code on your device. The browser remembers settings locally. The preview requires WebGL 2.
 
+## Live Grasshopper preview
+
+The plug-in targets Rhino 8.21 or later for 64-bit Windows running .NET 8. [Download the plug-in](https://github.com/heyvian/dr-fixboi-clay-visualizer/releases/download/grasshopper-v0.1.0/ClayVisualizer-Grasshopper-Windows.zip) · [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
+
+1. In Grasshopper, open **File → Special Folders → Components Folder**. Extract the ZIP and copy its `ClayVisualizer` folder into that folder. If Windows shows **Unblock** on the downloaded ZIP’s Properties dialog, apply it before extracting. Restart Rhino.
+2. Add **Live Clay Visualizer** from the **Clay Visualizer → Preview** tab. Wire a Panel containing G-code or a list of G-code lines into **G-code**. Wire a Boolean Toggle into **Live** and set it to **True**.
+3. Change the definition or the panel text to update the preview window. The visualizer keeps its settings and camera between updates. Set **Live** to **False** to close it. If you close the window directly, toggle **Live** off and on to reopen it.
+
+The window loads Clay Visualizer from GitHub Pages. G-code passes directly from Grasshopper into the embedded browser and the preview runs on your computer. Fast is useful while editing, and VIC takes longer to process complex paths.
+
+The component source is in [`grasshopper/`](grasshopper/). Build the ZIP with the .NET 8 SDK using `dotnet build grasshopper/ClayVisualizer.Grasshopper.csproj -c Release -t:PackageGrasshopper`.
+
 ## VIC · Experimental
 
 **Viscoplastic Instability & Collapse** follows the deposition order and estimates where freshly printed clay loses support. Select **VIC** with gravity on. **Hotspots** colors the original toolpath by the number of material cases that fail at each sampled bead section. **Settled** shows the final simulated shape. **Demonstrate** follows the nozzle at the selected viscosity. Scrub through the replay to see clay stretch, tear, and settle. **Load overhang sample** loads a wall with a widening middle that lets you see those stages.
@@ -36,6 +48,7 @@ PSH Dark Granite is the default and uses PSH’s published 12.5% total cone 6 sh
 - Vite builds the static site and bundles the simulation and export workers. [Vite](https://vite.dev/) · [MIT license](https://github.com/vitejs/vite/blob/main/LICENSE.md)
 - Fontsource packages the fonts for local serving. Archivo Black is by the Archivo Black Project Authors (Omnibus-Type), DM Sans by the DM Sans Project Authors, and IBM Plex Mono by IBM. [Fontsource](https://fontsource.org/) · SIL Open Font License 1.1 for [Archivo Black](pages-assets/licenses/archivo-black.txt), [DM Sans](pages-assets/licenses/dm-sans.txt), and [IBM Plex Mono](pages-assets/licenses/ibm-plex-mono.txt)
 - GitHub Pages hosts the app and GitHub Actions checks that the published files match the source build. See the lockfile for the full dependency inventory. [Pages workflow](.github/workflows/pages.yml) · [Package lockfile](package-lock.json)
+- The live desktop component uses the McNeel Grasshopper SDK and the Microsoft Edge WebView2 SDK. The download includes Microsoft's WebView2 license and notice. [Grasshopper SDK](https://developer.rhino3d.com/guides/grasshopper/) · [Microsoft Edge WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
 
 ## Run locally
 

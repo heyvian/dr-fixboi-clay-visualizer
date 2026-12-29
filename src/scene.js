@@ -307,7 +307,7 @@ export function createViewer(container, axes, drafting) {
 
     const size = geometry.boundingBox.getSize(new THREE.Vector3());
     toolpathReplay = mesh.replay;
-    if (fit) toolpathMotion = motion;
+    if (motion) toolpathMotion = motion;
     toolpathActive = false;
     nozzleMarker.visible = false;
     const markerHeight = Math.max(toolpathReplay?.diameter * 1.5 || 0, Math.max(size.x, size.y, size.z) * 0.048);

@@ -6,6 +6,7 @@ import '@fontsource/ibm-plex-mono/latin-700.css';
 import './style.css';
 import { version } from '../package.json';
 import { formatRaisedHeight } from './gcode.js';
+import { connectGrasshopper } from './grasshopper.js';
 import { setupFawnPanel } from './fawn-panel.js';
 import { makeOverhangSample, makeSample } from './sample.js';
 import { createViewer } from './scene.js';
@@ -125,7 +126,9 @@ if (viewer) {
   const sizeLimit = 25 * 1024 * 1024;
   let currentName;
   let currentIsSample = false;
+  let currentIsGrasshopper = false;
   let upcoming;
+  let queuedGrasshopper;
   let loadingFile = false;
   let busy = false;
   let pendingSettings = false;
@@ -139,7 +142,7 @@ if (viewer) {
   }
 
   function updateSceneStatus() {
-    const working = busy || loadingFile || upcoming || (pendingSettings && currentName);
+    const working = busy || loadingFile || upcoming || queuedGrasshopper || (pendingSettings && currentName);
     toolpathPanel.setBusy(Boolean(working));
     fawnPanel.setBusy(Boolean(working));
     const computingVic = working && settings.quality === 'vic';
@@ -173,6 +176,11 @@ if (viewer) {
   function flush() {
     clearTimeout(previewTimer);
     if (busy || loadingFile) return;
+    if (!upcoming && queuedGrasshopper) {
+      upcoming = queuedGrasshopper;
+      queuedGrasshopper = undefined;
+      setFileBusy(true);
+    }
     if (upcoming) {
       pendingSettings = false;
       send('load', upcoming.text);
@@ -215,25 +223,29 @@ if (viewer) {
 
     if (data.error) {
       updateStatus(data.error, !isLoad);
+      if (isLoad) upcoming.respond?.('error', data.error);
       if (!isLoad) fawnPanel.clearCollapse();
       if (settings.quality === 'vic') vicPanel.error();
       if (!currentName) byId('model-stats').textContent = 'Open a G-code file';
     } else {
+      const fit = isLoad && (!upcoming.respond || !currentIsGrasshopper);
       if (isLoad) {
         currentName = upcoming.name;
         currentIsSample = upcoming.sample;
+        currentIsGrasshopper = Boolean(upcoming.respond);
         byId('file-name').textContent = currentName;
         byId('file-name').title = currentName;
         restoreSample.hidden = currentIsSample;
       }
-      const { dimensions, raisedHeight } = viewer.setMesh(data.mesh, isLoad, data.placementOrigin, data.raisedHeight, data.motion);
+      const { dimensions, raisedHeight } = viewer.setMesh(data.mesh, fit, data.placementOrigin, data.raisedHeight, data.motion);
       fawnPanel.setMesh(data.mesh, currentName, dimensions);
       toolpathPanel.setDuration(data.mesh.replay?.duration, data.quality);
       showChecks(data.alerts, data.placementWarning, raisedHeight);
       renderPanel.setMeasurements(dimensions);
       if (isLoad || status.dataset.renderError === 'true') updateStatus('');
-      if (!pendingSettings && !loadingFile && (isLoad || !upcoming)) vicPanel.finish(data.mesh.analysis);
+      if (!pendingSettings && !loadingFile && !queuedGrasshopper && (isLoad || !upcoming)) vicPanel.finish(data.mesh.analysis);
       cameraButtons.forEach(button => { button.disabled = false; });
+      if (isLoad) upcoming.respond?.('rendered');
     }
 
     if (isLoad) {
@@ -245,14 +257,18 @@ if (viewer) {
   });
 
   worker.addEventListener('error', () => {
+    const message = 'The preview could not start. Reload the page and try again.';
+    upcoming?.respond?.('error', message);
+    queuedGrasshopper?.respond('error', message);
     busy = false;
     upcoming = undefined;
+    queuedGrasshopper = undefined;
     pendingSettings = false;
     clearTimeout(previewTimer);
     fawnPanel.clearCollapse();
     if (settings.quality === 'vic') vicPanel.error();
     setFileBusy(false);
-    updateStatus('The preview could not start. Reload the page and try again.');
+    updateStatus(message);
     updateSceneStatus();
   });
 
@@ -309,7 +325,18 @@ if (viewer) {
   cameraButtons[1].addEventListener('click', () => viewer.zoom(1 / 0.84));
   cameraButtons[2].addEventListener('click', viewer.reset);
   cameraButtons.forEach(button => { button.disabled = true; });
-  loadExample(sampleName, sample);
+  const linked = connectGrasshopper((text, respond) => {
+    queuedGrasshopper?.respond('superseded');
+    queuedGrasshopper = { name: 'grasshopper-live.gcode', text, sample: false, respond };
+    updateStatus('');
+    flush();
+  }, sizeLimit);
+  if (linked) {
+    byId('file-name').textContent = 'Grasshopper live';
+    byId('model-stats').textContent = 'Waiting for G-code…';
+    updateSceneStatus();
+  } else loadExample(sampleName, sample);
 } else {
   browse.disabled = true;
+  connectGrasshopper();
 }

@@ -1,2 +1,4 @@
 node_modules/
 dist/
+grasshopper/bin/
+grasshopper/obj/

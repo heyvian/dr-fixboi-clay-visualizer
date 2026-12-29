@@ -7,7 +7,7 @@ using GH_IO.Serialization;
 using Grasshopper.Kernel;
 using Grasshopper.Kernel.Data;
 using Grasshopper.Kernel.Types;
-using PreviewSession = (System.Windows.Forms.Form Window, System.Action<string> Queue, System.Action ClearPending, System.Action Open, System.Action<double, double> Orbit);
+using PreviewSession = (System.Windows.Forms.Form Window, System.Action<string> Queue, System.Action ClearPending, System.Action Open, System.Action<double, double> Orbit, System.Action<System.Drawing.Size> Resize);
 
 namespace ClayVisualizer.Grasshopper;
 
@@ -25,6 +25,7 @@ public sealed class LiveClayPreviewComponent : GH_Component
     private delegate PreviewSession PreviewFactory(IWin32Window owner, Action<Bitmap> thumbnailReady, Action<string> statusChanged);
     private static readonly Lazy<PreviewFactory> CreatePreview = new(LoadPreview);
     private PreviewSession? preview;
+    private Size thumbnailPixels = new(528, 324);
 
     internal Bitmap? Thumbnail { get; private set; }
     internal string PreviewStatus { get; private set; } = "Turn Live on to preview";
@@ -84,6 +85,7 @@ public sealed class LiveClayPreviewComponent : GH_Component
             {
                 PreviewStatus = "Opening Clay Visualizer…";
                 preview = CreatePreview.Value(global::Grasshopper.Instances.DocumentEditor, ReplaceThumbnail, UpdatePreviewStatus);
+                preview.Value.Resize(thumbnailPixels);
             }
             catch (Exception error)
             {
@@ -115,6 +117,17 @@ public sealed class LiveClayPreviewComponent : GH_Component
     internal void OrbitThumbnail(double turn, double tilt)
     {
         preview?.Orbit(turn, tilt);
+    }
+
+    internal void RequestThumbnailPixels(float canvasZoom)
+    {
+        double scale = 3.0 * Math.Max(1f, canvasZoom);
+        int width = (int)Math.Clamp(Math.Ceiling(ThumbnailSize.Width * scale), 1, 1600);
+        int height = (int)Math.Clamp(Math.Ceiling(ThumbnailSize.Height * scale), 1, 1200);
+        var pixels = new Size(width, height);
+        if (thumbnailPixels == pixels) return;
+        thumbnailPixels = pixels;
+        preview?.Resize(pixels);
     }
 
     public override bool Write(GH_IWriter writer)

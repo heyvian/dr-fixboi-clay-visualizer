@@ -219,21 +219,36 @@ export function createViewer(container, axes, drafting) {
     });
   }
 
-  function captureThumbnail() {
+  function captureThumbnail(size) {
     const source = renderer.domElement;
     if (!hasMesh || !container.clientWidth || !container.clientHeight || renderer.getContext().isContextLost()) return;
 
-    // Read the pixels immediately after drawing so background WebViews do not need an animation frame.
-    drawScene();
     const image = document.createElement('canvas');
-    const scale = Math.min(360 / source.width, 240 / source.height, 1);
+    const scale = Math.min((size?.width ?? 360) / source.width, (size?.height ?? 240) / source.height,
+      size ? Infinity : 1);
     image.width = Math.max(1, Math.round(source.width * scale));
     image.height = Math.max(1, Math.round(source.height * scale));
     const context = image.getContext('2d');
-    context.fillStyle = '#30243d';
-    context.fillRect(0, 0, image.width, image.height);
-    context.drawImage(source, 0, 0, image.width, image.height);
-    return image.toDataURL('image/jpeg', 0.88).split(',')[1];
+    const originalSize = scale > 1 ? renderer.getSize(new THREE.Vector2()) : null;
+    try {
+      if (originalSize) renderer.setDrawingBufferSize(image.width, image.height, 1);
+      // Draw immediately so the offscreen WebView does not need an animation frame.
+      drawScene();
+      context.fillStyle = '#30243d';
+      context.fillRect(0, 0, image.width, image.height);
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(source, 0, 0, image.width, image.height);
+    } finally {
+      if (originalSize) {
+        renderer.setDrawingBufferSize(originalSize.x, originalSize.y, pixelRatio);
+        render();
+      }
+    }
+
+    if (!size) return image.toDataURL('image/jpeg', 0.88).split(',')[1];
+    const lossless = image.toDataURL('image/png').split(',')[1];
+    // Keep highly textured images within the WebView message budget.
+    return lossless.length <= 2 * 1024 * 1024 ? lossless : image.toDataURL('image/jpeg', 0.96).split(',')[1];
   }
 
   function frame(center, direction, radius, distance) {

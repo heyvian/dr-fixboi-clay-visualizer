@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using Grasshopper.GUI;
 using Grasshopper.GUI.Canvas;
@@ -51,6 +52,7 @@ internal sealed class LivePreviewAttributes(LiveClayPreviewComponent owner) : GH
         }
         if (channel != GH_CanvasChannel.Objects) return;
 
+        owner.RequestThumbnailPixels(canvas.Viewport.Zoom);
         var caption = new RectangleF(card.X, tile.Bottom, card.Width, CaptionHeight);
         using var tileBrush = new SolidBrush(Color.FromArgb(48, 36, 61));
         using var captionBrush = new SolidBrush(Color.FromArgb(226, 208, 244));
@@ -70,7 +72,18 @@ internal sealed class LivePreviewAttributes(LiveClayPreviewComponent owner) : GH
             float scale = Math.Min(tile.Width / image.Width, tile.Height / image.Height);
             float width = image.Width * scale;
             float height = image.Height * scale;
-            graphics.DrawImage(image, new RectangleF(tile.X + (tile.Width - width) / 2, tile.Y + (tile.Height - height) / 2, width, height));
+            var imageBounds = new RectangleF(tile.X + (tile.Width - width) / 2, tile.Y + (tile.Height - height) / 2, width, height);
+            var graphicsState = graphics.Save();
+            try
+            {
+                graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                graphics.PixelOffsetMode = PixelOffsetMode.Half;
+                graphics.DrawImage(image, imageBounds);
+            }
+            finally
+            {
+                graphics.Restore(graphicsState);
+            }
         }
         else
         {

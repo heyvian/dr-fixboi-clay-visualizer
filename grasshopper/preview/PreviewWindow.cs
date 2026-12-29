@@ -17,11 +17,12 @@ internal sealed class PreviewWindow : Form
     private const int MaxBytes = 64 * 1024 * 1024;
     private const int LegacyMaxBytes = 25 * 1024 * 1024;
     private static readonly Encoding GcodeEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-    private static readonly Uri Visualizer = new("https://heyvian.github.io/dr-fixboi-clay-visualizer/?grasshopper=1&bridge=2");
+    private static readonly Uri Visualizer = new("https://heyvian.github.io/dr-fixboi-clay-visualizer/?grasshopper=1&bridge=3");
     private readonly WebView2 browser = new() { Dock = DockStyle.Fill };
     private readonly ToolStripStatusLabel status = new("Opening Clay Visualizer…");
     private readonly Timer debounce = new() { Interval = 250 };
     private readonly Timer orbitTimer = new() { Interval = 65 };
+    private readonly Timer thumbnailTimer = new() { Interval = 150 };
     private readonly Timer startupTimeout = new() { Interval = 30_000 };
     private readonly Action<Bitmap> thumbnailReady;
     private readonly Action<string> statusChanged;
@@ -35,6 +36,7 @@ internal sealed class PreviewWindow : Form
     private bool sharedBuffer;
     private bool interactive;
     private Point? interactiveLocation;
+    private Size thumbnailPixels;
     private double orbitTurn;
     private double orbitTilt;
 
@@ -58,6 +60,7 @@ internal sealed class PreviewWindow : Form
             SendLatest();
         };
         orbitTimer.Tick += (_, _) => SendOrbit();
+        thumbnailTimer.Tick += (_, _) => SendThumbnailRequest();
         startupTimeout.Tick += (_, _) =>
         {
             startupTimeout.Stop();
@@ -66,14 +69,14 @@ internal sealed class PreviewWindow : Form
         Shown += (_, _) => InitializeBrowser();
     }
 
-    public static (Form Window, Action<string> Queue, Action ClearPending, Action Open, Action<double, double> Orbit) Create(
+    public static (Form Window, Action<string> Queue, Action ClearPending, Action Open, Action<double, double> Orbit, Action<Size> Resize) Create(
         IWin32Window owner, Action<Bitmap> thumbnailReady, Action<string> statusChanged)
     {
         var window = new PreviewWindow(thumbnailReady, statusChanged);
         try
         {
             window.Show(owner);
-            return (window, window.Queue, window.ClearPending, window.Open, window.QueueOrbit);
+            return (window, window.Queue, window.ClearPending, window.Open, window.QueueOrbit, window.ResizeThumbnail);
         }
         catch
         {
@@ -116,12 +119,31 @@ internal sealed class PreviewWindow : Form
         interactiveLocation = RestoreBounds.Location;
         WindowState = FormWindowState.Normal;
         MoveOffscreen();
+        SendThumbnailRequest();
+    }
+
+    private void ResizeThumbnail(Size pixels)
+    {
+        if (thumbnailPixels == pixels) return;
+        thumbnailPixels = pixels;
+        if (!ready || latest == null) return;
+
+        thumbnailTimer.Stop();
+        thumbnailTimer.Start();
+    }
+
+    private void SendThumbnailRequest()
+    {
+        thumbnailTimer.Stop();
         try
         {
             var core = browser.CoreWebView2;
-            if (ready && core != null && IsVisualizerPage(core.Source))
+            if (ready && latest != null && core != null && IsVisualizerPage(core.Source))
             {
-                core.PostWebMessageAsJson(JsonSerializer.Serialize(new { protocol = Protocol, type = "thumbnail" }));
+                core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                {
+                    protocol = Protocol, type = "thumbnail", width = thumbnailPixels.Width, height = thumbnailPixels.Height
+                }));
             }
         }
         catch (InvalidOperationException)
@@ -187,6 +209,7 @@ internal sealed class PreviewWindow : Form
         latest = null;
         lastSent = null;
         debounce.Stop();
+        thumbnailTimer.Stop();
         SetStatus("Waiting for G-code…");
     }
 
@@ -196,6 +219,7 @@ internal sealed class PreviewWindow : Form
         {
             debounce.Dispose();
             orbitTimer.Dispose();
+            thumbnailTimer.Dispose();
             startupTimeout.Dispose();
         }
         base.Dispose(disposing);
@@ -286,12 +310,18 @@ internal sealed class PreviewWindow : Form
             {
                 using var buffer = core.Environment.CreateSharedBuffer((ulong)latestBytes);
                 using (var writer = new StreamWriter(buffer.OpenStream(), GcodeEncoding)) writer.Write(latest);
-                string message = JsonSerializer.Serialize(new { protocol = Protocol, type = "gcode", id, thumbnail = true });
+                string message = JsonSerializer.Serialize(new
+                {
+                    protocol = Protocol, type = "gcode", id, thumbnail = true, width = thumbnailPixels.Width, height = thumbnailPixels.Height
+                });
                 core.PostSharedBufferToScript(buffer, CoreWebView2SharedBufferAccess.ReadOnly, message);
             }
             else
             {
-                string message = JsonSerializer.Serialize(new { protocol = Protocol, type = "gcode", id, gcode = latest, thumbnail = true });
+                string message = JsonSerializer.Serialize(new
+                {
+                    protocol = Protocol, type = "gcode", id, gcode = latest, thumbnail = true, width = thumbnailPixels.Width, height = thumbnailPixels.Height
+                });
                 core.PostWebMessageAsJson(message);
             }
             lastSent = latest;
@@ -351,12 +381,12 @@ internal sealed class PreviewWindow : Form
 
     private void ReadThumbnail(string? thumbnail)
     {
-        if (string.IsNullOrEmpty(thumbnail) || thumbnail.Length > 256 * 1024) return;
+        if (string.IsNullOrEmpty(thumbnail) || thumbnail.Length > 2 * 1024 * 1024) return;
         try
         {
             using var buffer = new MemoryStream(Convert.FromBase64String(thumbnail));
             using var image = Image.FromStream(buffer, useEmbeddedColorManagement: false, validateImageData: true);
-            if (image.Width <= 360 && image.Height <= 240) thumbnailReady(new Bitmap(image));
+            if (image.Width <= 1600 && image.Height <= 1200) thumbnailReady(new Bitmap(image));
         }
         catch (Exception error) when (error is FormatException or ArgumentException)
         {

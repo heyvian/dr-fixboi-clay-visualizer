@@ -10,11 +10,17 @@ export function connectGrasshopper(loadGcode, { maxBytes, captureThumbnail, orbi
   }
 
   let thumbnails = false;
+  let thumbnailSize;
+  function setThumbnailSize({ width, height }) {
+    if (!Number.isSafeInteger(width) || width < 1 || !Number.isSafeInteger(height) || height < 1) return;
+    thumbnailSize = { width: Math.min(width, 1600), height: Math.min(height, 1200) };
+  }
+
   function publishThumbnail() {
     if (!thumbnails) return;
     let thumbnail;
     try {
-      thumbnail = captureThumbnail();
+      thumbnail = captureThumbnail(thumbnailSize);
     } catch {
       // The interactive preview stays available if the renderer cannot read back pixels.
     }
@@ -29,6 +35,7 @@ export function connectGrasshopper(loadGcode, { maxBytes, captureThumbnail, orbi
 
   function receiveGcode(data, gcode, byteLength, error) {
     thumbnails ||= data.thumbnail === true;
+    setThumbnailSize(data);
     const respond = (state, message) => {
       reply('result', { id: data.id, state, message });
       if (state === 'rendered') publishThumbnail();
@@ -49,6 +56,7 @@ export function connectGrasshopper(loadGcode, { maxBytes, captureThumbnail, orbi
     if (isGcode(data)) receiveGcode(data, data.gcode);
     else if (data.type === 'thumbnail') {
       thumbnails = true;
+      setThumbnailSize(data);
       publishThumbnail();
     } else if (data.type === 'orbit' && Number.isFinite(data.turn) && Number.isFinite(data.tilt)) {
       orbit(data.turn, data.tilt);

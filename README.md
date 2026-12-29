@@ -15,11 +15,13 @@ Preview clay 3D prints from G-code in a ’90s-inspired browser lab. [Open the l
 
 ## Live Grasshopper preview
 
-The plug-in targets Rhino 8.21 or later for 64-bit Windows running .NET 8. [Download the plug-in](https://heyvian.github.io/dr-fixboi-clay-visualizer/grasshopper/ClayVisualizer-Grasshopper-Windows.zip) · [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
+The plug-in targets Rhino 8.21 or later for 64-bit Windows running .NET 8. Version 0.1.1 keeps the preview’s WebView2 libraries separate from Rhino’s. [Download the plug-in](https://heyvian.github.io/dr-fixboi-clay-visualizer/grasshopper/ClayVisualizer-Grasshopper-Windows.zip?v=0.1.1) · [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
 
 1. In Grasshopper, open **File → Special Folders → Components Folder**. Extract the ZIP and copy its `ClayVisualizer` folder into that folder. If Windows shows **Unblock** on the downloaded ZIP’s Properties dialog, apply it before extracting. Restart Rhino.
 2. Add **Live Clay Visualizer** from the **Clay Visualizer → Preview** tab. Wire a Panel containing G-code or a list of G-code lines into **G-code**. Wire a Boolean Toggle into **Live** and set it to **True**.
 3. Change the definition or the panel text to update the preview window. The visualizer keeps its settings and camera between updates. Set **Live** to **False** to close it. If you close the window directly, toggle **Live** off and on to reopen it.
+
+When upgrading, close Rhino and replace the entire installed `ClayVisualizer` folder with the one from the new ZIP. Keep its `preview` subfolder with the component.
 
 The window loads Clay Visualizer from GitHub Pages. G-code passes directly from Grasshopper into the embedded browser and the preview runs on your computer. Fast is useful while editing, and VIC takes longer to process complex paths.
 

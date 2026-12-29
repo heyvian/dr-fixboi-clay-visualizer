@@ -2,3 +2,5 @@ node_modules/
 dist/
 grasshopper/bin/
 grasshopper/obj/
+grasshopper/preview/bin/
+grasshopper/preview/obj/

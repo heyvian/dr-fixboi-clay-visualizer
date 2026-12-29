@@ -8,7 +8,7 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-namespace ClayVisualizer.Grasshopper;
+namespace ClayVisualizer.Preview;
 
 internal sealed class PreviewWindow : Form
 {
@@ -25,7 +25,7 @@ internal sealed class PreviewWindow : Form
     private long? awaiting;
     private bool ready;
 
-    internal PreviewWindow()
+    private PreviewWindow()
     {
         Text = "Dr. FixBoi’s Clay Visualizer · Grasshopper";
         ClientSize = new Size(1100, 760);
@@ -48,7 +48,13 @@ internal sealed class PreviewWindow : Form
         Shown += (_, _) => InitializeBrowser();
     }
 
-    internal void Queue(string gcode)
+    public static (Form Window, Action<string> Queue, Action ClearPending) Create()
+    {
+        var window = new PreviewWindow();
+        return (window, window.Queue, window.ClearPending);
+    }
+
+    private void Queue(string gcode)
     {
         if (gcode == latest) return;
         if (gcode.Length > MaxBytes || Encoding.UTF8.GetByteCount(gcode) > MaxBytes)
@@ -63,7 +69,7 @@ internal sealed class PreviewWindow : Form
         debounce.Start();
     }
 
-    internal void ClearPending()
+    private void ClearPending()
     {
         latest = null;
         lastSent = null;

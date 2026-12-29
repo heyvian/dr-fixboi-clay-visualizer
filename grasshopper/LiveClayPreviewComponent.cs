@@ -1,6 +1,8 @@
 using System;
 using System.Drawing;
+using System.IO;
 using System.Linq;
+using System.Windows.Forms;
 using Grasshopper.Kernel;
 using Grasshopper.Kernel.Data;
 using Grasshopper.Kernel.Types;
@@ -18,7 +20,8 @@ public sealed class ClayVisualizerInfo : GH_AssemblyInfo
 
 public sealed class LiveClayPreviewComponent : GH_Component
 {
-    private PreviewWindow? window;
+    private static readonly Lazy<Func<(Form Window, Action<string> Queue, Action ClearPending)>> CreatePreview = new(LoadPreview);
+    private (Form Window, Action<string> Queue, Action ClearPending)? preview;
     private bool closedByUser;
 
     public LiveClayPreviewComponent()
@@ -62,27 +65,38 @@ public sealed class LiveClayPreviewComponent : GH_Component
             : string.Empty;
         if (string.IsNullOrWhiteSpace(gcode))
         {
-            window?.ClearPending();
+            preview?.ClearPending();
             Message = "Waiting for G-code";
             return;
         }
 
-        if (window == null)
+        if (preview == null)
         {
-            var preview = new PreviewWindow();
-            window = preview;
-            preview.FormClosed += (_, _) =>
+            try
             {
-                if (window != preview) return;
-                window = null;
-                closedByUser = true;
-                Message = "Toggle Live to reopen";
-                OnDisplayExpired(false);
-            };
-            preview.Show(global::Grasshopper.Instances.DocumentEditor);
+                var session = CreatePreview.Value();
+                var window = session.Window;
+                preview = session;
+                window.FormClosed += (_, _) =>
+                {
+                    if (preview?.Window != window) return;
+                    preview = null;
+                    closedByUser = true;
+                    Message = "Toggle Live to reopen";
+                    OnDisplayExpired(false);
+                };
+                window.Show(global::Grasshopper.Instances.DocumentEditor);
+            }
+            catch (Exception error)
+            {
+                ClosePreview();
+                Message = "Preview unavailable";
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Could not open Clay Visualizer. " + error.GetBaseException().Message);
+                return;
+            }
         }
 
-        window?.Queue(gcode);
+        preview?.Queue(gcode);
         Message = "Live";
     }
 
@@ -100,8 +114,18 @@ public sealed class LiveClayPreviewComponent : GH_Component
 
     private void ClosePreview()
     {
-        var preview = window;
-        window = null;
-        preview?.Close();
+        var window = preview?.Window;
+        preview = null;
+        window?.Dispose();
+    }
+
+    private static Func<(Form Window, Action<string> Queue, Action ClearPending)> LoadPreview()
+    {
+        var pluginFolder = Path.GetDirectoryName(typeof(LiveClayPreviewComponent).Assembly.Location)!;
+        var directory = Path.Combine(pluginFolder, "preview");
+        var context = new PreviewLoadContext(directory);
+        var assembly = context.LoadFromAssemblyPath(Path.Combine(directory, "ClayVisualizer.Preview.dll"));
+        var windowType = assembly.GetType("ClayVisualizer.Preview.PreviewWindow", throwOnError: true)!;
+        return windowType.GetMethod("Create")!.CreateDelegate<Func<(Form, Action<string>, Action)>>();
     }
 }

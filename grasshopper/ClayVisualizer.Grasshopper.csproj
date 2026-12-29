@@ -6,24 +6,26 @@
     <PlatformTarget>x64</PlatformTarget>
     <TargetExt>.gha</TargetExt>
     <Nullable>enable</Nullable>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Grasshopper" Version="8.21.25188.17001" />
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3856.49" GeneratePathProperty="true" ExcludeAssets="all" />
-    <Reference Include="Microsoft.Web.WebView2.Core" HintPath="$(PkgMicrosoft_Web_WebView2)/lib_manual/netcoreapp3.0/Microsoft.Web.WebView2.Core.dll" />
-    <Reference Include="Microsoft.Web.WebView2.WinForms" HintPath="$(PkgMicrosoft_Web_WebView2)/lib_manual/netcoreapp3.0/Microsoft.Web.WebView2.WinForms.dll" />
-    <None Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x64/native/WebView2Loader.dll" Link="WebView2Loader.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Remove="preview/**/*.cs" />
+    <ProjectReference Include="preview/ClayVisualizer.Preview.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
-  <Target Name="CopyWebViewNotice" AfterTargets="Build">
-    <Copy SourceFiles="$(PkgMicrosoft_Web_WebView2)/LICENSE.txt" DestinationFiles="$(OutDir)WebView2-LICENSE.txt" />
-    <Copy SourceFiles="$(PkgMicrosoft_Web_WebView2)/NOTICE.txt" DestinationFiles="$(OutDir)WebView2-NOTICE.txt" />
+  <Target Name="CopyPreview" AfterTargets="Build">
+    <PropertyGroup>
+      <PreviewOutput>$(MSBuildProjectDirectory)/preview/bin/$(Configuration)/$(TargetFramework)/</PreviewOutput>
+    </PropertyGroup>
+    <ItemGroup>
+      <PreviewFiles Include="$(PreviewOutput)ClayVisualizer.Preview.dll;$(PreviewOutput)Microsoft.Web.WebView2.Core.dll;$(PreviewOutput)Microsoft.Web.WebView2.WinForms.dll;$(PreviewOutput)WebView2Loader.dll;$(PreviewOutput)WebView2-LICENSE.txt;$(PreviewOutput)WebView2-NOTICE.txt" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PreviewFiles)" DestinationFolder="$(OutDir)preview/" />
   </Target>
   <Target Name="PackageGrasshopper" DependsOnTargets="Build">
-    <ItemGroup>
-      <PluginFiles Include="$(TargetPath);$(OutDir)Microsoft.Web.WebView2.Core.dll;$(OutDir)Microsoft.Web.WebView2.WinForms.dll;$(OutDir)WebView2Loader.dll;$(OutDir)WebView2-LICENSE.txt;$(OutDir)WebView2-NOTICE.txt" />
-    </ItemGroup>
-    <Copy SourceFiles="@(PluginFiles)" DestinationFolder="$(IntermediateOutputPath)package/ClayVisualizer/" />
+    <RemoveDir Directories="$(IntermediateOutputPath)package/" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(IntermediateOutputPath)package/ClayVisualizer/" />
+    <Copy SourceFiles="@(PreviewFiles)" DestinationFolder="$(IntermediateOutputPath)package/ClayVisualizer/preview/" />
     <ZipDirectory SourceDirectory="$(IntermediateOutputPath)package/" DestinationFile="$(OutDir)ClayVisualizer-Grasshopper-Windows.zip" Overwrite="true" />
   </Target>
 </Project>

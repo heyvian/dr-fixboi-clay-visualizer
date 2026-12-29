@@ -17,7 +17,7 @@ Preview clay 3D prints from G-code in a ’90s-inspired browser lab. [Open the l
 
 [Download and follow the quick setup guide](https://heyvian.github.io/dr-fixboi-clay-visualizer/grasshopper/)
 
-The plug-in targets Rhino 8.21 or later for 64-bit Windows running .NET 8. Version 0.3.2 supports G-code up to 64 MB. The thumbnail fills the tile when you resize it and renders at a higher resolution as you zoom in on the Grasshopper canvas. [Download the plug-in](https://heyvian.github.io/dr-fixboi-clay-visualizer/grasshopper/ClayVisualizer-Grasshopper-Windows.zip?v=0.3.2) · [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
+The plug-in targets Rhino 8.21 or later for 64-bit Windows running .NET 8. Version 0.3.2 supports G-code up to 64 MB. The thumbnail fills the tile when you resize it and renders at a higher resolution as you zoom in on the Grasshopper canvas. [Download the plug-in](https://heyvian.github.io/dr-fixboi-clay-visualizer/grasshopper/ClayVisualizer-Grasshopper-Windows-v0.3.2.zip) · [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
 
 1. In Grasshopper, open **File → Special Folders → Components Folder**. Extract the ZIP and copy its `ClayVisualizer` folder into that folder. If Windows shows **Unblock** on the downloaded ZIP’s Properties dialog, apply it before extracting. Restart Rhino.
 2. Add **Live Clay Visualizer** from the **Clay Visualizer → Preview** tab. Wire a Panel containing G-code or a list of G-code lines into **G-code**. Wire a Boolean Toggle into **Live** and set it to **True**.

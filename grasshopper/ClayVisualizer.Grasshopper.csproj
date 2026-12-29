@@ -26,6 +26,6 @@
     <RemoveDir Directories="$(IntermediateOutputPath)package/" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(IntermediateOutputPath)package/ClayVisualizer/" />
     <Copy SourceFiles="@(PreviewFiles)" DestinationFolder="$(IntermediateOutputPath)package/ClayVisualizer/preview/" />
-    <ZipDirectory SourceDirectory="$(IntermediateOutputPath)package/" DestinationFile="$(OutDir)ClayVisualizer-Grasshopper-Windows.zip" Overwrite="true" />
+    <ZipDirectory SourceDirectory="$(IntermediateOutputPath)package/" DestinationFile="$(OutDir)ClayVisualizer-Grasshopper-Windows-v$(Version).zip" Overwrite="true" />
   </Target>
 </Project>

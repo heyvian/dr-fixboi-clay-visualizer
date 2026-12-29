@@ -3,10 +3,11 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
+using GH_IO.Serialization;
 using Grasshopper.Kernel;
 using Grasshopper.Kernel.Data;
 using Grasshopper.Kernel.Types;
-using PreviewSession = (System.Windows.Forms.Form Window, System.Action<string> Queue, System.Action ClearPending, System.Action Open);
+using PreviewSession = (System.Windows.Forms.Form Window, System.Action<string> Queue, System.Action ClearPending, System.Action Open, System.Action<double, double> Orbit);
 
 namespace ClayVisualizer.Grasshopper;
 
@@ -28,9 +29,10 @@ public sealed class LiveClayPreviewComponent : GH_Component
     internal Bitmap? Thumbnail { get; private set; }
     internal string PreviewStatus { get; private set; } = "Turn Live on to preview";
     internal bool CanOpen => preview != null;
+    internal Size ThumbnailSize { get; private set; } = new(176, 108);
 
     public LiveClayPreviewComponent()
-        : base("Live Clay Visualizer", "Clay Viz", "Preview live clay G-code on the canvas. Click the thumbnail to open the interactive preview.", "Clay Visualizer", "Preview")
+        : base("Live Clay Visualizer", "Clay Viz", "Drag to orbit the live clay preview. Use the corner grip to resize it.", "Clay Visualizer", "Preview")
     {
     }
 
@@ -65,7 +67,7 @@ public sealed class LiveClayPreviewComponent : GH_Component
         }
 
         var gcode = access.GetDataTree(0, out GH_Structure<GH_String> tree)
-            ? string.Join("\n", tree.AllData(skipNulls: true).Select(line => line.ToString()))
+            ? string.Join("\n", tree.AllData(skipNulls: true).Cast<GH_String>().Select(line => line.Value))
             : string.Empty;
         if (string.IsNullOrWhiteSpace(gcode))
         {
@@ -97,11 +99,40 @@ public sealed class LiveClayPreviewComponent : GH_Component
         Message = "Live";
     }
 
-    internal bool OpenInteractivePreview()
+    internal void OpenInteractivePreview()
     {
-        if (preview is not { } session) return false;
-        session.Open();
-        return true;
+        preview?.Open();
+    }
+
+    internal void ResizeThumbnail(int width, int height)
+    {
+        var size = new Size(Math.Clamp(width, 144, 640), Math.Clamp(height, 80, 480));
+        if (ThumbnailSize == size) return;
+        ThumbnailSize = size;
+        Attributes.ExpireLayout();
+    }
+
+    internal void OrbitThumbnail(double turn, double tilt)
+    {
+        preview?.Orbit(turn, tilt);
+    }
+
+    public override bool Write(GH_IWriter writer)
+    {
+        writer.SetInt32("ThumbnailWidth", ThumbnailSize.Width);
+        writer.SetInt32("ThumbnailHeight", ThumbnailSize.Height);
+        return base.Write(writer);
+    }
+
+    public override bool Read(GH_IReader reader)
+    {
+        var result = base.Read(reader);
+        int width = ThumbnailSize.Width;
+        int height = ThumbnailSize.Height;
+        reader.TryGetInt32("ThumbnailWidth", ref width);
+        reader.TryGetInt32("ThumbnailHeight", ref height);
+        ResizeThumbnail(width, height);
+        return result;
     }
 
     private void UpdatePreviewStatus(string status)

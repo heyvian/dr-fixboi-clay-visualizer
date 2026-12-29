@@ -1,8 +1,8 @@
 const wordPattern = /([A-Z])\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))/g;
 const layerSetting = /^\s*;\s*(first_layer_height|initial_layer_print_height|layer_height_0|layer_height)\s*[:=]\s*(\d+(?:\.\d*)?|\.\d+)\s*(%)?\s*(?:;.*)?$/i;
 const tau = 2 * Math.PI;
-const maximumSegments = 300_000;
-const maximumMotionPoints = 600_000;
+const maximumSegments = 1_200_000;
+const maximumMotionPoints = 1_200_000;
 
 function mix(start, end, amount) {
   return start + (end - start) * amount;
@@ -86,7 +86,8 @@ export function parseGcode(source) {
     else motionPoints.push(time, x, y, z);
   }
 
-  for (const rawLine of source.split(/\r?\n|\r/)) {
+  // Scan one line at a time so a long Grasshopper toolpath does not create a second full array of lines.
+  for (const [rawLine] of source.matchAll(/[^\r\n]+/g)) {
     const setting = rawLine.match(layerSetting);
     if (setting) {
       const [, key, value, percent] = setting;
@@ -226,7 +227,7 @@ export function parseGcode(source) {
     }
     lastMode = mode;
     segmentCount += steps;
-    if (segmentCount > maximumSegments) throw new Error('This file exceeds the 300,000-move preview limit. Try a smaller print.');
+    if (segmentCount > maximumSegments) throw new Error('This file exceeds the 1.2 million-move preview limit. Try a smaller print.');
   }
 
   const inferExtrusion = !hasExtrusionWords && !motorCommands;

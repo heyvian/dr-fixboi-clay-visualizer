@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Windows.Forms;
@@ -13,21 +14,29 @@ namespace ClayVisualizer.Preview;
 internal sealed class PreviewWindow : Form
 {
     private const string Protocol = "clay-visualizer/grasshopper/1";
-    private const int MaxBytes = 25 * 1024 * 1024;
-    private static readonly Uri Visualizer = new("https://heyvian.github.io/dr-fixboi-clay-visualizer/?grasshopper=1");
+    private const int MaxBytes = 64 * 1024 * 1024;
+    private const int LegacyMaxBytes = 25 * 1024 * 1024;
+    private static readonly Encoding GcodeEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+    private static readonly Uri Visualizer = new("https://heyvian.github.io/dr-fixboi-clay-visualizer/?grasshopper=1&bridge=2");
     private readonly WebView2 browser = new() { Dock = DockStyle.Fill };
     private readonly ToolStripStatusLabel status = new("Opening Clay Visualizer…");
     private readonly Timer debounce = new() { Interval = 250 };
+    private readonly Timer orbitTimer = new() { Interval = 65 };
     private readonly Timer startupTimeout = new() { Interval = 30_000 };
     private readonly Action<Bitmap> thumbnailReady;
     private readonly Action<string> statusChanged;
     private string? latest;
+    private int latestBytes;
+    private string? inputError;
     private string? lastSent;
     private long requestId;
     private long? awaiting;
     private bool ready;
+    private bool sharedBuffer;
     private bool interactive;
     private Point? interactiveLocation;
+    private double orbitTurn;
+    private double orbitTilt;
 
     private PreviewWindow(Action<Bitmap> thumbnailReady, Action<string> statusChanged)
     {
@@ -48,6 +57,7 @@ internal sealed class PreviewWindow : Form
             debounce.Stop();
             SendLatest();
         };
+        orbitTimer.Tick += (_, _) => SendOrbit();
         startupTimeout.Tick += (_, _) =>
         {
             startupTimeout.Stop();
@@ -56,14 +66,14 @@ internal sealed class PreviewWindow : Form
         Shown += (_, _) => InitializeBrowser();
     }
 
-    public static (Form Window, Action<string> Queue, Action ClearPending, Action Open) Create(
+    public static (Form Window, Action<string> Queue, Action ClearPending, Action Open, Action<double, double> Orbit) Create(
         IWin32Window owner, Action<Bitmap> thumbnailReady, Action<string> statusChanged)
     {
         var window = new PreviewWindow(thumbnailReady, statusChanged);
         try
         {
             window.Show(owner);
-            return (window, window.Queue, window.ClearPending, window.Open);
+            return (window, window.Queue, window.ClearPending, window.Open, window.QueueOrbit);
         }
         catch
         {
@@ -126,23 +136,54 @@ internal sealed class PreviewWindow : Form
         statusChanged(message);
     }
 
+    private void QueueOrbit(double turn, double tilt)
+    {
+        if (!ready) return;
+        orbitTurn += turn;
+        orbitTilt += tilt;
+        if (!orbitTimer.Enabled) orbitTimer.Start();
+    }
+
+    private void SendOrbit()
+    {
+        orbitTimer.Stop();
+        double turn = orbitTurn;
+        double tilt = orbitTilt;
+        orbitTurn = orbitTilt = 0;
+        var core = browser.CoreWebView2;
+        if (!ready || core == null || !IsVisualizerPage(core.Source)) return;
+        try
+        {
+            core.PostWebMessageAsJson(JsonSerializer.Serialize(new { protocol = Protocol, type = "orbit", turn, tilt }));
+        }
+        catch (InvalidOperationException)
+        {
+            SetStatus("The preview disconnected. Toggle Live to retry.");
+        }
+    }
+
     private void Queue(string gcode)
     {
         if (gcode == latest) return;
-        if (gcode.Length > MaxBytes || Encoding.UTF8.GetByteCount(gcode) > MaxBytes)
+        int bytes = gcode.Length > MaxBytes ? gcode.Length : GcodeEncoding.GetByteCount(gcode);
+        if (bytes > MaxBytes)
         {
             ClearPending();
-            SetStatus("Send up to 25 MB of G-code.");
+            inputError = $"G-code is {bytes / 1048576.0:0.#} MB. The preview limit is 64 MB.";
+            SetStatus(inputError);
             return;
         }
 
+        inputError = null;
         latest = gcode;
+        latestBytes = bytes;
         debounce.Stop();
         debounce.Start();
     }
 
     private void ClearPending()
     {
+        inputError = null;
         latest = null;
         lastSent = null;
         debounce.Stop();
@@ -154,6 +195,7 @@ internal sealed class PreviewWindow : Form
         if (disposing)
         {
             debounce.Dispose();
+            orbitTimer.Dispose();
             startupTimeout.Dispose();
         }
         base.Dispose(disposing);
@@ -179,7 +221,7 @@ internal sealed class PreviewWindow : Form
                 ready = false;
                 awaiting = null;
                 lastSent = null;
-                SetStatus("Connecting to Clay Visualizer…");
+                SetStatus(inputError ?? "Connecting to Clay Visualizer…");
                 startupTimeout.Stop();
                 startupTimeout.Start();
             };
@@ -231,18 +273,34 @@ internal sealed class PreviewWindow : Form
         var core = browser.CoreWebView2;
         if (core == null || !IsVisualizerPage(core.Source)) return;
 
+        if (!sharedBuffer && latestBytes > LegacyMaxBytes)
+        {
+            SetStatus("Reload the preview to connect to the latest Clay Visualizer for large files.");
+            return;
+        }
+
         long id = ++requestId;
-        string message = JsonSerializer.Serialize(new { protocol = Protocol, type = "gcode", id, gcode = latest, thumbnail = true });
         try
         {
-            core.PostWebMessageAsJson(message);
+            if (sharedBuffer && latestBytes >= 1024 * 1024)
+            {
+                using var buffer = core.Environment.CreateSharedBuffer((ulong)latestBytes);
+                using (var writer = new StreamWriter(buffer.OpenStream(), GcodeEncoding)) writer.Write(latest);
+                string message = JsonSerializer.Serialize(new { protocol = Protocol, type = "gcode", id, thumbnail = true });
+                core.PostSharedBufferToScript(buffer, CoreWebView2SharedBufferAccess.ReadOnly, message);
+            }
+            else
+            {
+                string message = JsonSerializer.Serialize(new { protocol = Protocol, type = "gcode", id, gcode = latest, thumbnail = true });
+                core.PostWebMessageAsJson(message);
+            }
             lastSent = latest;
             awaiting = id;
             SetStatus("Updating preview…");
         }
-        catch (InvalidOperationException)
+        catch (Exception error) when (error is InvalidOperationException or COMException or NotImplementedException or IOException)
         {
-            SetStatus("The preview disconnected. Toggle Live to retry.");
+            SetStatus("Could not send G-code to the preview. Toggle Live to retry.");
         }
     }
 
@@ -260,7 +318,8 @@ internal sealed class PreviewWindow : Form
                 case "ready":
                     startupTimeout.Stop();
                     ready = true;
-                    SetStatus("Waiting for G-code…");
+                    sharedBuffer = message.TryGetProperty("sharedBuffer", out var support) && support.ValueKind == JsonValueKind.True;
+                    SetStatus(inputError ?? (latest == null ? "Waiting for G-code…" : "G-code queued…"));
                     SendLatest();
                     break;
                 case "unavailable":

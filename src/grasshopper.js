@@ -1,4 +1,4 @@
-export function connectGrasshopper(loadGcode, maxBytes, captureThumbnail) {
+export function connectGrasshopper(loadGcode, { maxBytes, captureThumbnail, orbit } = {}) {
   const host = window.chrome?.webview;
   if (!host || new URLSearchParams(window.location.search).get('grasshopper') !== '1') return false;
 
@@ -22,27 +22,58 @@ export function connectGrasshopper(loadGcode, maxBytes, captureThumbnail) {
   }
 
   const encoder = new TextEncoder();
-  host.addEventListener('message', ({ data }) => {
-    if (data?.protocol !== protocol) return;
-    if (data.type === 'thumbnail') {
-      thumbnails = true;
-      publishThumbnail();
-      return;
-    }
-    if (data.type !== 'gcode' || !Number.isSafeInteger(data.id)) return;
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const sharedBuffer = typeof host.releaseBuffer === 'function';
+  const isGcode = data => data?.protocol === protocol && data.type === 'gcode' && Number.isSafeInteger(data.id);
+  const tooLarge = 'Send up to 64 MB of G-code.';
+
+  function receiveGcode(data, gcode, byteLength, error) {
     thumbnails ||= data.thumbnail === true;
     const respond = (state, message) => {
       reply('result', { id: data.id, state, message });
       if (state === 'rendered') publishThumbnail();
     };
-    if (typeof data.gcode !== 'string' || !data.gcode.trim()) {
+    if (error) {
+      respond('error', error);
+    } else if (typeof gcode !== 'string' || !gcode.trim()) {
       respond('error', 'Connect a panel containing G-code.');
-    } else if (data.gcode.length > maxBytes || encoder.encode(data.gcode).length > maxBytes) {
-      respond('error', 'Send up to 25 MB of G-code.');
+    } else if (gcode.length > maxBytes || (byteLength ?? encoder.encode(gcode).length) > maxBytes) {
+      respond('error', tooLarge);
     } else {
-      loadGcode(data.gcode, respond);
+      loadGcode(gcode, respond);
+    }
+  }
+
+  host.addEventListener('message', ({ data }) => {
+    if (data?.protocol !== protocol) return;
+    if (isGcode(data)) receiveGcode(data, data.gcode);
+    else if (data.type === 'thumbnail') {
+      thumbnails = true;
+      publishThumbnail();
+    } else if (data.type === 'orbit' && Number.isFinite(data.turn) && Number.isFinite(data.tilt)) {
+      orbit(data.turn, data.tilt);
+      publishThumbnail();
     }
   });
-  reply('ready');
+
+  if (sharedBuffer) host.addEventListener('sharedbufferreceived', (event) => {
+    const data = event.additionalData;
+    const bytes = event.getBuffer();
+    let gcode;
+    let error;
+    const byteLength = bytes.byteLength;
+    try {
+      if (isGcode(data)) {
+        if (byteLength > maxBytes) error = tooLarge;
+        else gcode = decoder.decode(bytes);
+      }
+    } catch {
+      error = 'Could not read the G-code text from Grasshopper.';
+    } finally {
+      host.releaseBuffer(bytes);
+    }
+    if (isGcode(data)) receiveGcode(data, gcode, byteLength, error);
+  });
+  reply('ready', { sharedBuffer });
   return publishThumbnail;
 }

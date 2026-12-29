@@ -66,6 +66,16 @@ test('keeps deposited sample timing through modal feed, travel and a dwell', () 
   assert.deepEqual(model.times.map(run => run.map(time => Number(time.toFixed(2)))), [[0.1, 1.1], [5.6, 6.6]]);
 });
 
+test('preserves deposition and nozzle playback for long Grasshopper toolpaths', () => {
+  const moves = 600_001;
+  const source = '{0}\r\n0. G91\r1. M83\n' + 'G1 X0.001 E0.01\n'.repeat(moves);
+  const model = parseGcode(source);
+  assert.equal(model.paths.length, 1);
+  assert.equal(model.paths[0].length, moves + 1);
+  assert.equal(model.motionPoints.length, 4 * (moves + 1));
+  assert.ok(Math.abs(model.dimensions[0] - moves * 0.001) < 1e-6);
+});
+
 test('uses motor-gated clay moves and skips unsupported arcs', () => {
   const { paths, skippedArcs } = parseGcode(`
     G0 X10

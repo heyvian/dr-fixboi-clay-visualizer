@@ -305,16 +305,19 @@ export function createViewer(container, axes, drafting) {
   new ResizeObserver(resize).observe(container);
   resize();
 
-  container.addEventListener('keydown', (event) => {
-    const keys = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, -0.10], ArrowDown: [0, 0.10] };
-    if (!Object.hasOwn(keys, event.key)) return;
-    const [turn, tilt] = keys[event.key];
+  function orbit(turn, tilt) {
     const offset = camera.position.clone().sub(controls.target);
     const spherical = new THREE.Spherical().setFromVector3(offset);
     spherical.theta += turn;
     spherical.phi = THREE.MathUtils.clamp(spherical.phi + tilt, controls.minPolarAngle, controls.maxPolarAngle);
     camera.position.copy(controls.target).add(offset.setFromSpherical(spherical));
     controls.update();
+  }
+
+  container.addEventListener('keydown', (event) => {
+    const keys = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, -0.10], ArrowDown: [0, 0.10] };
+    if (!Object.hasOwn(keys, event.key)) return;
+    orbit(...keys[event.key]);
     event.preventDefault();
   });
 
@@ -621,5 +624,5 @@ export function createViewer(container, axes, drafting) {
     render();
   }
 
-  return { setMesh, clearPlacement, setAppearance, setScale, setDrafting, setComparison, setToolpathTime, setVicView, focusVic, zoom, reset, captureThumbnail };
+  return { setMesh, clearPlacement, setAppearance, setScale, setDrafting, setComparison, setToolpathTime, setVicView, focusVic, orbit, zoom, reset, captureThumbnail };
 }

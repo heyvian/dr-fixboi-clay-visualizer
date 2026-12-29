@@ -123,7 +123,7 @@ if (viewer) {
   });
   const toolpathPanel = setupToolpathPanel(viewer, { closeVic: vicPanel.close, toggleVic: vicPanel.toggleDemo });
   const worker = new Worker(new URL('./preview-worker.js', import.meta.url), { type: 'module' });
-  const sizeLimit = 25 * 1024 * 1024;
+  const sizeLimit = 64 * 1024 * 1024;
   let currentName;
   let currentIsSample = false;
   let currentIsGrasshopper = false;
@@ -284,7 +284,7 @@ if (viewer) {
   async function loadFile(file) {
     if (!file || loadingFile || upcoming) return;
     if (file.size > sizeLimit) {
-      updateStatus('Choose a G-code file up to 25 MB.');
+      updateStatus('Choose a G-code file up to 64 MB.');
       return;
     }
     loadingFile = true;
@@ -331,7 +331,7 @@ if (viewer) {
     queuedGrasshopper = { name: 'grasshopper-live.gcode', text, sample: false, respond };
     updateStatus('');
     flush();
-  }, sizeLimit, viewer.captureThumbnail);
+  }, { maxBytes: sizeLimit, captureThumbnail: viewer.captureThumbnail, orbit: viewer.orbit });
   if (linked) {
     byId('file-name').textContent = 'Grasshopper live';
     byId('model-stats').textContent = 'Waiting for G-code…';

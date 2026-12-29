@@ -13,7 +13,8 @@ export function connectGrasshopper(loadGcode, { maxBytes, captureThumbnail, orbi
   let thumbnailSize;
   function setThumbnailSize({ width, height }) {
     if (!Number.isSafeInteger(width) || width < 1 || !Number.isSafeInteger(height) || height < 1) return;
-    thumbnailSize = { width: Math.min(width, 1600), height: Math.min(height, 1200) };
+    const scale = Math.min(1, 1600 / width, 1200 / height);
+    thumbnailSize = { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
   }
 
   function publishThumbnail() {

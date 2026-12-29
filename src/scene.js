@@ -111,6 +111,7 @@ export function createViewer(container, axes, drafting) {
   const studioBackdrop = new THREE.Color('#817970');
   const studioFog = new THREE.Fog(studioBackdrop);
   const camera = new THREE.PerspectiveCamera(34, 1, 0.01, 10_000);
+  const thumbnailCamera = new THREE.PerspectiveCamera();
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   let pixelRatio = Math.min(window.devicePixelRatio, 1.25);
   renderer.setPixelRatio(pixelRatio);
@@ -195,12 +196,12 @@ export function createViewer(container, axes, drafting) {
   let draftingEnabled = false;
   let comparing = false;
 
-  function drawScene() {
-    camera.updateMatrixWorld();
+  function drawScene(view = camera) {
+    view.updateMatrixWorld();
     const showingVic = vicDisplay.mesh.visible;
-    originGuide.update(camera, comparing || showingVic ? 1 : clay.scale.x,
+    originGuide.update(view, comparing || showingVic ? 1 : clay.scale.x,
       showingVic && vicMode === 'demo', studioFloor?.visible);
-    renderer.render(scene, camera);
+    renderer.render(scene, view);
   }
 
   function render() {
@@ -224,16 +225,25 @@ export function createViewer(container, axes, drafting) {
     if (!hasMesh || !container.clientWidth || !container.clientHeight || renderer.getContext().isContextLost()) return;
 
     const image = document.createElement('canvas');
-    const scale = Math.min((size?.width ?? 360) / source.width, (size?.height ?? 240) / source.height,
-      size ? Infinity : 1);
-    image.width = Math.max(1, Math.round(source.width * scale));
-    image.height = Math.max(1, Math.round(source.height * scale));
+    const legacyScale = Math.min(360 / source.width, 240 / source.height, 1);
+    image.width = size?.width ?? Math.max(1, Math.round(source.width * legacyScale));
+    image.height = size?.height ?? Math.max(1, Math.round(source.height * legacyScale));
     const context = image.getContext('2d');
-    const originalSize = scale > 1 ? renderer.getSize(new THREE.Vector2()) : null;
+    const originalSize = size ? renderer.getSize(new THREE.Vector2()) : null;
+    let view = camera;
+    if (size) {
+      view = thumbnailCamera.copy(camera);
+      view.aspect = image.width / image.height;
+      // Preserve the framing angle along the shorter edge as the tile changes shape.
+      const shortEdge = Math.min(1, camera.aspect) / Math.min(1, view.aspect);
+      const halfAngle = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+      view.fov = THREE.MathUtils.radToDeg(2 * Math.atan(halfAngle * shortEdge));
+      view.updateProjectionMatrix();
+    }
     try {
       if (originalSize) renderer.setDrawingBufferSize(image.width, image.height, 1);
       // Draw immediately so the offscreen WebView does not need an animation frame.
-      drawScene();
+      drawScene(view);
       context.fillStyle = '#30243d';
       context.fillRect(0, 0, image.width, image.height);
       context.imageSmoothingQuality = 'high';

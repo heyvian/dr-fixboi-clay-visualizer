@@ -17,7 +17,7 @@ internal sealed class PreviewWindow : Form
     private const int MaxBytes = 64 * 1024 * 1024;
     private const int LegacyMaxBytes = 25 * 1024 * 1024;
     private static readonly Encoding GcodeEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-    private static readonly Uri Visualizer = new("https://heyvian.github.io/dr-fixboi-clay-visualizer/?grasshopper=1&bridge=3");
+    private static readonly Uri Visualizer = new("https://heyvian.github.io/dr-fixboi-clay-visualizer/?grasshopper=1&bridge=4");
     private readonly WebView2 browser = new() { Dock = DockStyle.Fill };
     private readonly ToolStripStatusLabel status = new("Opening Clay Visualizer…");
     private readonly Timer debounce = new() { Interval = 250 };

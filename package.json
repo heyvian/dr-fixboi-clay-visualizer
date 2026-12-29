@@ -1,6 +1,6 @@
 {
   "name": "dr-fixboi-clay-visualizer",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Browser-based G-code preview for clay 3D printing.",
   "scripts": {
     "test": "node --test",

@@ -121,9 +121,10 @@ public sealed class LiveClayPreviewComponent : GH_Component
 
     internal void RequestThumbnailPixels(float canvasZoom)
     {
-        double scale = 3.0 * Math.Max(1f, canvasZoom);
-        int width = (int)Math.Clamp(Math.Ceiling(ThumbnailSize.Width * scale), 1, 1600);
-        int height = (int)Math.Clamp(Math.Ceiling(ThumbnailSize.Height * scale), 1, 1200);
+        double pixelLimit = Math.Min(1600.0 / ThumbnailSize.Width, 1200.0 / ThumbnailSize.Height);
+        double scale = Math.Min(3.0 * Math.Max(1f, canvasZoom), pixelLimit);
+        int width = (int)Math.Round(ThumbnailSize.Width * scale);
+        int height = (int)Math.Round(ThumbnailSize.Height * scale);
         var pixels = new Size(width, height);
         if (thumbnailPixels == pixels) return;
         thumbnailPixels = pixels;

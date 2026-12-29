@@ -195,17 +195,21 @@ export function createViewer(container, axes, drafting) {
   let draftingEnabled = false;
   let comparing = false;
 
+  function drawScene() {
+    camera.updateMatrixWorld();
+    const showingVic = vicDisplay.mesh.visible;
+    originGuide.update(camera, comparing || showingVic ? 1 : clay.scale.x,
+      showingVic && vicMode === 'demo', studioFloor?.visible);
+    renderer.render(scene, camera);
+  }
+
   function render() {
     if (shouldDraw) return;
     shouldDraw = true;
     requestAnimationFrame(() => {
       shouldDraw = false;
-      camera.updateMatrixWorld();
+      drawScene();
       const { clientWidth: width, clientHeight: height } = container;
-      const showingVic = vicDisplay.mesh.visible;
-      originGuide.update(camera, comparing || showingVic ? 1 : clay.scale.x,
-        showingVic && vicMode === 'demo', studioFloor?.visible);
-      renderer.render(scene, camera);
       drawAxes(axes, camera);
       if (!drafting.hidden && clay.visible) {
         draftingBounds.copy(clay.geometry.boundingBox).applyMatrix4(clay.matrixWorld);
@@ -213,6 +217,23 @@ export function createViewer(container, axes, drafting) {
         drawDimensions(drafting, camera, draftingBounds, width, height, printedBounds);
       }
     });
+  }
+
+  function captureThumbnail() {
+    const source = renderer.domElement;
+    if (!hasMesh || !container.clientWidth || !container.clientHeight || renderer.getContext().isContextLost()) return;
+
+    // Read the pixels immediately after drawing so background WebViews do not need an animation frame.
+    drawScene();
+    const image = document.createElement('canvas');
+    const scale = Math.min(360 / source.width, 240 / source.height, 1);
+    image.width = Math.max(1, Math.round(source.width * scale));
+    image.height = Math.max(1, Math.round(source.height * scale));
+    const context = image.getContext('2d');
+    context.fillStyle = '#30243d';
+    context.fillRect(0, 0, image.width, image.height);
+    context.drawImage(source, 0, 0, image.width, image.height);
+    return image.toDataURL('image/jpeg', 0.88).split(',')[1];
   }
 
   function frame(center, direction, radius, distance) {
@@ -600,5 +621,5 @@ export function createViewer(container, axes, drafting) {
     render();
   }
 
-  return { setMesh, clearPlacement, setAppearance, setScale, setDrafting, setComparison, setToolpathTime, setVicView, focusVic, zoom, reset };
+  return { setMesh, clearPlacement, setAppearance, setScale, setDrafting, setComparison, setToolpathTime, setVicView, focusVic, zoom, reset, captureThumbnail };
 }

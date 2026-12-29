@@ -19,18 +19,26 @@ internal sealed class PreviewWindow : Form
     private readonly ToolStripStatusLabel status = new("Opening Clay Visualizer…");
     private readonly Timer debounce = new() { Interval = 250 };
     private readonly Timer startupTimeout = new() { Interval = 30_000 };
+    private readonly Action<Bitmap> thumbnailReady;
+    private readonly Action<string> statusChanged;
     private string? latest;
     private string? lastSent;
     private long requestId;
     private long? awaiting;
     private bool ready;
+    private bool interactive;
+    private Point? interactiveLocation;
 
-    private PreviewWindow()
+    private PreviewWindow(Action<Bitmap> thumbnailReady, Action<string> statusChanged)
     {
+        this.thumbnailReady = thumbnailReady;
+        this.statusChanged = statusChanged;
         Text = "Dr. FixBoi’s Clay Visualizer · Grasshopper";
         ClientSize = new Size(1100, 760);
         MinimumSize = new Size(500, 400);
         ShowInTaskbar = false;
+        StartPosition = FormStartPosition.Manual;
+        MoveOffscreen();
         var statusBar = new StatusStrip();
         statusBar.Items.Add(status);
         Controls.Add(browser);
@@ -43,15 +51,79 @@ internal sealed class PreviewWindow : Form
         startupTimeout.Tick += (_, _) =>
         {
             startupTimeout.Stop();
-            status.Text = "Clay Visualizer did not connect. Close the preview and toggle Live to retry.";
+            SetStatus("Clay Visualizer did not connect. Toggle Live to retry.");
         };
         Shown += (_, _) => InitializeBrowser();
     }
 
-    public static (Form Window, Action<string> Queue, Action ClearPending) Create()
+    public static (Form Window, Action<string> Queue, Action ClearPending, Action Open) Create(
+        IWin32Window owner, Action<Bitmap> thumbnailReady, Action<string> statusChanged)
     {
-        var window = new PreviewWindow();
-        return (window, window.Queue, window.ClearPending);
+        var window = new PreviewWindow(thumbnailReady, statusChanged);
+        try
+        {
+            window.Show(owner);
+            return (window, window.Queue, window.ClearPending, window.Open);
+        }
+        catch
+        {
+            window.Dispose();
+            throw;
+        }
+    }
+
+    protected override bool ShowWithoutActivation => !interactive;
+
+    private void MoveOffscreen()
+    {
+        // Keep the control sized and initialized while only its canvas thumbnail is in use.
+        Opacity = 0;
+        var desktop = SystemInformation.VirtualScreen;
+        Location = new Point(desktop.Right + 32, desktop.Top);
+    }
+
+    private void Open()
+    {
+        if (!interactive)
+        {
+            interactive = true;
+            var screen = Screen.FromPoint(Cursor.Position).WorkingArea;
+            Location = interactiveLocation ?? new Point(screen.Left + Math.Max(0, (screen.Width - Width) / 2),
+                screen.Top + Math.Max(0, (screen.Height - Height) / 2));
+            Opacity = 1;
+        }
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        Activate();
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs args)
+    {
+        base.OnFormClosing(args);
+        if (args.Cancel || args.CloseReason != CloseReason.UserClosing || !interactive) return;
+
+        args.Cancel = true;
+        interactive = false;
+        interactiveLocation = RestoreBounds.Location;
+        WindowState = FormWindowState.Normal;
+        MoveOffscreen();
+        try
+        {
+            var core = browser.CoreWebView2;
+            if (ready && core != null && IsVisualizerPage(core.Source))
+            {
+                core.PostWebMessageAsJson(JsonSerializer.Serialize(new { protocol = Protocol, type = "thumbnail" }));
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            SetStatus("The preview disconnected. Toggle Live to retry.");
+        }
+    }
+
+    private void SetStatus(string message)
+    {
+        status.Text = message;
+        statusChanged(message);
     }
 
     private void Queue(string gcode)
@@ -60,7 +132,7 @@ internal sealed class PreviewWindow : Form
         if (gcode.Length > MaxBytes || Encoding.UTF8.GetByteCount(gcode) > MaxBytes)
         {
             ClearPending();
-            status.Text = "Send up to 25 MB of G-code.";
+            SetStatus("Send up to 25 MB of G-code.");
             return;
         }
 
@@ -74,7 +146,7 @@ internal sealed class PreviewWindow : Form
         latest = null;
         lastSent = null;
         debounce.Stop();
-        status.Text = "Waiting for G-code…";
+        SetStatus("Waiting for G-code…");
     }
 
     protected override void Dispose(bool disposing)
@@ -107,7 +179,7 @@ internal sealed class PreviewWindow : Form
                 ready = false;
                 awaiting = null;
                 lastSent = null;
-                status.Text = "Connecting to Clay Visualizer…";
+                SetStatus("Connecting to Clay Visualizer…");
                 startupTimeout.Stop();
                 startupTimeout.Start();
             };
@@ -115,7 +187,7 @@ internal sealed class PreviewWindow : Form
             {
                 if (args.IsSuccess) return;
                 startupTimeout.Stop();
-                status.Text = "Could not load Clay Visualizer. Check your internet connection and reopen the preview.";
+                SetStatus("Could not load Clay Visualizer. Check your connection and toggle Live to retry.");
             };
             core.NewWindowRequested += (_, args) =>
             {
@@ -128,7 +200,7 @@ internal sealed class PreviewWindow : Form
                     }
                     catch (System.ComponentModel.Win32Exception)
                     {
-                        status.Text = "Could not open the link in your browser.";
+                        SetStatus("Could not open the link in your browser.");
                     }
                 }
             };
@@ -137,11 +209,11 @@ internal sealed class PreviewWindow : Form
         }
         catch (WebView2RuntimeNotFoundException)
         {
-            if (!IsDisposed) status.Text = "Install the Microsoft Edge WebView2 Runtime, then retry.";
+            if (!IsDisposed) SetStatus("Install the Microsoft Edge WebView2 Runtime, then retry.");
         }
         catch (Exception error)
         {
-            if (!IsDisposed) status.Text = "Could not open Clay Visualizer. " + error.Message;
+            if (!IsDisposed) SetStatus("Could not open Clay Visualizer. " + error.Message);
         }
     }
 
@@ -160,17 +232,17 @@ internal sealed class PreviewWindow : Form
         if (core == null || !IsVisualizerPage(core.Source)) return;
 
         long id = ++requestId;
-        string message = JsonSerializer.Serialize(new { protocol = Protocol, type = "gcode", id, gcode = latest });
+        string message = JsonSerializer.Serialize(new { protocol = Protocol, type = "gcode", id, gcode = latest, thumbnail = true });
         try
         {
             core.PostWebMessageAsJson(message);
             lastSent = latest;
             awaiting = id;
-            status.Text = "Updating preview…";
+            SetStatus("Updating preview…");
         }
         catch (InvalidOperationException)
         {
-            status.Text = "The preview disconnected. Reopen the window to retry.";
+            SetStatus("The preview disconnected. Toggle Live to retry.");
         }
     }
 
@@ -188,12 +260,12 @@ internal sealed class PreviewWindow : Form
                 case "ready":
                     startupTimeout.Stop();
                     ready = true;
-                    status.Text = "Waiting for G-code…";
+                    SetStatus("Waiting for G-code…");
                     SendLatest();
                     break;
                 case "unavailable":
                     startupTimeout.Stop();
-                    status.Text = ReadString(message, "message") ?? "Clay Visualizer is unavailable.";
+                    SetStatus(ReadString(message, "message") ?? "Clay Visualizer is unavailable.");
                     break;
                 case "result":
                     if (!message.TryGetProperty("id", out var value) || value.ValueKind != JsonValueKind.Number
@@ -201,17 +273,35 @@ internal sealed class PreviewWindow : Form
                     awaiting = null;
                     if (latest != null)
                     {
-                        status.Text = ReadString(message, "state") == "rendered"
+                        SetStatus(ReadString(message, "state") == "rendered"
                             ? "Live preview updated."
-                            : ReadString(message, "message") ?? "Waiting for the latest G-code…";
+                            : ReadString(message, "message") ?? "Waiting for the latest G-code…");
                     }
                     SendLatest();
+                    break;
+                case "thumbnail":
+                    if (latest != null) ReadThumbnail(ReadString(message, "thumbnail"));
                     break;
             }
         }
         catch (JsonException)
         {
             // The visualizer also runs in hosts that can emit unrelated messages.
+        }
+    }
+
+    private void ReadThumbnail(string? thumbnail)
+    {
+        if (string.IsNullOrEmpty(thumbnail) || thumbnail.Length > 256 * 1024) return;
+        try
+        {
+            using var buffer = new MemoryStream(Convert.FromBase64String(thumbnail));
+            using var image = Image.FromStream(buffer, useEmbeddedColorManagement: false, validateImageData: true);
+            if (image.Width <= 360 && image.Height <= 240) thumbnailReady(new Bitmap(image));
+        }
+        catch (Exception error) when (error is FormatException or ArgumentException)
+        {
+            // Keep the last valid thumbnail if the message could not be decoded.
         }
     }
 

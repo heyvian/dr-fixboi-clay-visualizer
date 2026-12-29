@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using Grasshopper.Kernel;
 using Grasshopper.Kernel.Data;
 using Grasshopper.Kernel.Types;
+using PreviewSession = (System.Windows.Forms.Form Window, System.Action<string> Queue, System.Action ClearPending, System.Action Open);
 
 namespace ClayVisualizer.Grasshopper;
 
@@ -20,23 +21,32 @@ public sealed class ClayVisualizerInfo : GH_AssemblyInfo
 
 public sealed class LiveClayPreviewComponent : GH_Component
 {
-    private static readonly Lazy<Func<(Form Window, Action<string> Queue, Action ClearPending)>> CreatePreview = new(LoadPreview);
-    private (Form Window, Action<string> Queue, Action ClearPending)? preview;
-    private bool closedByUser;
+    private delegate PreviewSession PreviewFactory(IWin32Window owner, Action<Bitmap> thumbnailReady, Action<string> statusChanged);
+    private static readonly Lazy<PreviewFactory> CreatePreview = new(LoadPreview);
+    private PreviewSession? preview;
+
+    internal Bitmap? Thumbnail { get; private set; }
+    internal string PreviewStatus { get; private set; } = "Turn Live on to preview";
+    internal bool CanOpen => preview != null;
 
     public LiveClayPreviewComponent()
-        : base("Live Clay Visualizer", "Clay Viz", "Preview live clay G-code in a separate window.", "Clay Visualizer", "Preview")
+        : base("Live Clay Visualizer", "Clay Viz", "Preview live clay G-code on the canvas. Click the thumbnail to open the interactive preview.", "Clay Visualizer", "Preview")
     {
     }
 
     public override Guid ComponentGuid => new("88a024c6-23e5-4801-8f38-af6a317822df");
     protected override Bitmap? Icon => null;
 
+    public override void CreateAttributes()
+    {
+        m_attributes = new LivePreviewAttributes(this);
+    }
+
     protected override void RegisterInputParams(GH_InputParamManager inputs)
     {
         inputs.AddTextParameter("G-code", "G", "One G-code string or G-code lines in Grasshopper tree order.", GH_ParamAccess.tree);
         inputs[0].Optional = true;
-        inputs.AddBooleanParameter("Live", "L", "Open the preview and send updates while enabled.", GH_ParamAccess.item, false);
+        inputs.AddBooleanParameter("Live", "L", "Update the canvas thumbnail while enabled.", GH_ParamAccess.item, false);
     }
 
     protected override void RegisterOutputParams(GH_OutputParamManager outputs)
@@ -49,14 +59,8 @@ public sealed class LiveClayPreviewComponent : GH_Component
         if (!access.GetData(1, ref live) || !live)
         {
             ClosePreview();
-            closedByUser = false;
+            PreviewStatus = "Turn Live on to preview";
             Message = "Live off";
-            return;
-        }
-
-        if (closedByUser)
-        {
-            Message = "Toggle Live to reopen";
             return;
         }
 
@@ -66,6 +70,8 @@ public sealed class LiveClayPreviewComponent : GH_Component
         if (string.IsNullOrWhiteSpace(gcode))
         {
             preview?.ClearPending();
+            PreviewStatus = "Waiting for G-code…";
+            ReplaceThumbnail(null);
             Message = "Waiting for G-code";
             return;
         }
@@ -74,22 +80,13 @@ public sealed class LiveClayPreviewComponent : GH_Component
         {
             try
             {
-                var session = CreatePreview.Value();
-                var window = session.Window;
-                preview = session;
-                window.FormClosed += (_, _) =>
-                {
-                    if (preview?.Window != window) return;
-                    preview = null;
-                    closedByUser = true;
-                    Message = "Toggle Live to reopen";
-                    OnDisplayExpired(false);
-                };
-                window.Show(global::Grasshopper.Instances.DocumentEditor);
+                PreviewStatus = "Opening Clay Visualizer…";
+                preview = CreatePreview.Value(global::Grasshopper.Instances.DocumentEditor, ReplaceThumbnail, UpdatePreviewStatus);
             }
             catch (Exception error)
             {
                 ClosePreview();
+                PreviewStatus = "Preview unavailable";
                 Message = "Preview unavailable";
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Could not open Clay Visualizer. " + error.GetBaseException().Message);
                 return;
@@ -98,6 +95,29 @@ public sealed class LiveClayPreviewComponent : GH_Component
 
         preview?.Queue(gcode);
         Message = "Live";
+    }
+
+    internal bool OpenInteractivePreview()
+    {
+        if (preview is not { } session) return false;
+        session.Open();
+        return true;
+    }
+
+    private void UpdatePreviewStatus(string status)
+    {
+        if (PreviewStatus == status) return;
+        PreviewStatus = status;
+        OnDisplayExpired(true);
+    }
+
+    private void ReplaceThumbnail(Bitmap? latest)
+    {
+        var previous = Thumbnail;
+        if (previous == latest) return;
+        Thumbnail = latest;
+        previous?.Dispose();
+        OnDisplayExpired(true);
     }
 
     public override void RemovedFromDocument(GH_Document document)
@@ -117,15 +137,16 @@ public sealed class LiveClayPreviewComponent : GH_Component
         var window = preview?.Window;
         preview = null;
         window?.Dispose();
+        if (Thumbnail != null) ReplaceThumbnail(null);
     }
 
-    private static Func<(Form Window, Action<string> Queue, Action ClearPending)> LoadPreview()
+    private static PreviewFactory LoadPreview()
     {
         var pluginFolder = Path.GetDirectoryName(typeof(LiveClayPreviewComponent).Assembly.Location)!;
         var directory = Path.Combine(pluginFolder, "preview");
         var context = new PreviewLoadContext(directory);
         var assembly = context.LoadFromAssemblyPath(Path.Combine(directory, "ClayVisualizer.Preview.dll"));
         var windowType = assembly.GetType("ClayVisualizer.Preview.PreviewWindow", throwOnError: true)!;
-        return windowType.GetMethod("Create")!.CreateDelegate<Func<(Form, Action<string>, Action)>>();
+        return windowType.GetMethod("Create")!.CreateDelegate<PreviewFactory>();
     }
 }

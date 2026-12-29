@@ -246,6 +246,7 @@ if (viewer) {
       if (!pendingSettings && !loadingFile && !queuedGrasshopper && (isLoad || !upcoming)) vicPanel.finish(data.mesh.analysis);
       cameraButtons.forEach(button => { button.disabled = false; });
       if (isLoad) upcoming.respond?.('rendered');
+      else if (currentIsGrasshopper && linked) linked();
     }
 
     if (isLoad) {
@@ -330,7 +331,7 @@ if (viewer) {
     queuedGrasshopper = { name: 'grasshopper-live.gcode', text, sample: false, respond };
     updateStatus('');
     flush();
-  }, sizeLimit);
+  }, sizeLimit, viewer.captureThumbnail);
   if (linked) {
     byId('file-name').textContent = 'Grasshopper live';
     byId('model-stats').textContent = 'Waiting for G-code…';

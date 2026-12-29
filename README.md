@@ -15,6 +15,8 @@ Preview clay 3D prints from G-code in a ’90s-inspired browser lab. [Open the l
 
 ## Live Grasshopper preview
 
+[Download and follow the quick setup guide](https://heyvian.github.io/dr-fixboi-clay-visualizer/grasshopper/)
+
 The plug-in targets Rhino 8.21 or later for 64-bit Windows running .NET 8. Version 0.3.1 supports G-code up to 64 MB and renders a sharper thumbnail as the tile grows or you zoom in on the Grasshopper canvas. [Download the plug-in](https://heyvian.github.io/dr-fixboi-clay-visualizer/grasshopper/ClayVisualizer-Grasshopper-Windows.zip?v=0.3.1) · [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
 
 1. In Grasshopper, open **File → Special Folders → Components Folder**. Extract the ZIP and copy its `ClayVisualizer` folder into that folder. If Windows shows **Unblock** on the downloaded ZIP’s Properties dialog, apply it before extracting. Restart Rhino.

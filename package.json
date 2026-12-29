@@ -1,11 +1,11 @@
 {
   "name": "dr-fixboi-clay-visualizer",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Browser-based G-code preview for clay 3D printing.",
   "scripts": {
     "test": "node --test",
-    "dev": "vite src --host 0.0.0.0",
-    "build": "vite build src --base=./ --outDir ../dist --assetsDir pages-assets --emptyOutDir",
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
     "build:pages": "npm run build && node scripts/sync-pages.js"
   },
   "type": "module",

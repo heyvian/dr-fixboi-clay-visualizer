@@ -22,7 +22,7 @@ jobs:
       - run: npm run build:pages
       - name: Check tracked Pages files
         run: |
-          if [ -n "$(git status --short -- .nojekyll index.html pages-assets)" ]; then
-            git status --short -- .nojekyll index.html pages-assets
+          if [ -n "$(git status --short -- .nojekyll index.html grasshopper/index.html pages-assets)" ]; then
+            git status --short -- .nojekyll index.html grasshopper/index.html pages-assets
             exit 1
           fi

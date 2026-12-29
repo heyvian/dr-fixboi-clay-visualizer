@@ -1,3 +1,9 @@
+@import '@fontsource/archivo-black/latin-400.css';
+@import '@fontsource/dm-sans/latin-400.css';
+@import '@fontsource/dm-sans/latin-700.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+@import '@fontsource/ibm-plex-mono/latin-700.css';
+
 :root {
   font-family: 'DM Sans', sans-serif;
   color: #291437;

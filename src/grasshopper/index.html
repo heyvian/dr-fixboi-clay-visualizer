@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#241139">
+    <meta name="description" content="Download the Clay Visualizer plug-in for Windows and set up a live clay print preview in Grasshopper.">
+    <link rel="icon" type="image/png" href="../favicon.png">
+    <link rel="stylesheet" href="../style.css">
+    <link rel="stylesheet" href="./setup.css">
+    <title>Clay Visualizer for Grasshopper</title>
+  </head>
+  <body>
+    <div class="top-bar">
+      <div class="shell setup-shell top-bar-inner">
+        <span class="network-name"><span aria-hidden="true">✦</span> THE CLAY LAB</span>
+        <a class="top-bar-button" href="../"><span aria-hidden="true">←</span> Back to Clay Visualizer</a>
+      </div>
+    </div>
+
+    <main class="shell setup-shell">
+      <header class="masthead setup-masthead">
+        <div class="mark" aria-hidden="true">
+          <div class="pixel-pot"></div><span class="spark sparkle-one">✦</span><span class="spark sparkle-two">✦</span>
+        </div>
+        <div>
+          <h1>Clay Visualizer for Grasshopper</h1>
+          <p>See your clay print take shape as you edit your G-code.</p>
+        </div>
+      </header>
+
+      <section class="window setup-download" aria-label="Plug-in download">
+        <a class="retro-button setup-download-button" href="./ClayVisualizer-Grasshopper-Windows.zip" download>
+          <span aria-hidden="true">↓</span> Download for Windows
+        </a>
+        <p>ZIP file for Rhino 8.21 or newer</p>
+      </section>
+
+      <div class="setup-columns">
+        <section class="window" aria-labelledby="install-title">
+          <div class="window-bar settings-bar"><h2 id="install-title">Install in three steps</h2></div>
+          <ol class="setup-steps">
+            <li>
+              <h3>Unzip the download</h3>
+              <p>Right-click the ZIP and choose <strong>Extract All</strong>. You’ll see a folder named <strong>ClayVisualizer</strong>.</p>
+            </li>
+            <li>
+              <h3>Copy the folder into Grasshopper</h3>
+              <p>In Grasshopper, go to <strong>File → Special Folders → Components Folder</strong>. Copy the whole <strong>ClayVisualizer</strong> folder into the folder that opens.</p>
+            </li>
+            <li>
+              <h3>Restart Rhino</h3>
+              <p>Open Grasshopper again. Double-click a blank spot on the canvas and search for <strong>Live Clay Visualizer</strong>.</p>
+            </li>
+          </ol>
+        </section>
+
+        <section class="window" aria-labelledby="preview-title">
+          <div class="window-bar viewer-bar"><h2 id="preview-title">Start a live preview</h2></div>
+          <div class="setup-preview">
+            <p>Add <strong>Live Clay Visualizer</strong> to your canvas and connect these two inputs.</p>
+            <ul class="setup-inputs" role="list">
+              <li><span class="setup-port">G</span> Your G-code panel</li>
+              <li><span class="setup-port">L</span> A Boolean Toggle set to <strong>True</strong></li>
+            </ul>
+            <p>Drag the thumbnail to orbit. Click <strong>Open full preview</strong> to adjust your print settings.</p>
+          </div>
+        </section>
+      </div>
+
+      <div class="setup-help">
+        <details>
+          <summary>Already installed an older version?</summary>
+          <p>Open the Components Folder using step 2, then close Rhino. Replace the old <strong>ClayVisualizer</strong> folder with the one from the new download. Reopen Rhino.</p>
+        </details>
+        <details>
+          <summary>Can’t find the component after restarting?</summary>
+          <p>Right-click the downloaded ZIP and choose <strong>Properties</strong>. If you see <strong>Unblock</strong>, tick it and click <strong>Apply</strong>. Extract the ZIP again, replace the copied folder, and restart Rhino.</p>
+          <p>If Rhino is running in .NET Framework mode, switch to .NET Core mode. <a href="https://github.com/heyvian/dr-fixboi-clay-visualizer#live-grasshopper-preview">Technical setup notes</a></p>
+        </details>
+      </div>
+    </main>
+  </body>
+</html>

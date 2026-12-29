@@ -1,0 +1,105 @@
+.shell.setup-shell {
+  width: min(58rem, calc(100% - 2rem));
+}
+
+.masthead.setup-masthead {
+  min-height: auto;
+  padding-block: clamp(1.6rem, 5vw, 3.2rem) 1.75rem;
+}
+
+.setup-masthead .mark {
+  width: clamp(3.4rem, 9vw, 5.6rem);
+  height: clamp(3.4rem, 9vw, 5.6rem);
+}
+
+.masthead.setup-masthead h1 {
+  max-width: 17ch;
+  font-size: clamp(1.65rem, 5.1vw, 3.65rem);
+  letter-spacing: -.055em;
+  line-height: 1;
+}
+
+.masthead.setup-masthead p {
+  margin-left: 0;
+  line-height: 1.4;
+}
+
+.setup-download {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .85rem 1.25rem;
+  padding: 1.1rem clamp(.9rem, 3vw, 1.5rem);
+  margin-bottom: 1.3rem;
+  background: #f0e6ff;
+}
+
+.retro-button.setup-download-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  min-height: 2.75rem;
+  background: var(--green);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.retro-button.setup-download-button:hover { background: #f0ffa8; }
+.setup-download-button span { font-size: 1.3em; line-height: 1; }
+.setup-download p { margin: 0; color: #523767; }
+
+.setup-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.setup-steps {
+  margin: 0;
+  padding: .25rem 1.2rem .25rem 2.9rem;
+}
+
+.setup-steps li { padding: .9rem 0 .9rem .2rem; }
+.setup-steps li + li { border-top: 1px solid #dcd0ee; }
+.setup-steps li::marker { color: var(--purple); font: 700 1.05rem var(--mono); }
+.setup-steps h3 { margin: 0 0 .3rem; font-size: 1.1rem; }
+.setup-steps p, .setup-preview p, .setup-help p { margin: 0; line-height: 1.5; }
+
+.setup-preview { padding: 1.1rem .95rem; }
+.setup-inputs {
+  margin: .85rem 0;
+  padding: 0;
+  list-style: none;
+  background: #f0e6ff;
+  border: 1px solid #cebbeb;
+}
+
+.setup-inputs li { padding: .48rem .55rem; }
+.setup-inputs li + li { border-top: 1px solid #cebbeb; }
+.setup-port {
+  display: inline-grid;
+  place-items: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  margin-right: .35rem;
+  border: 1px solid var(--ink);
+  background: var(--cream);
+  font: 700 .85rem var(--mono);
+}
+
+.setup-help { margin: 1.4rem 0 2.25rem; }
+.setup-help details {
+  background: var(--cream);
+  border: 1px solid #bdabdc;
+  margin-bottom: .5rem;
+}
+
+.setup-help summary { cursor: pointer; font-weight: 700; padding: .7rem .85rem; }
+.setup-help summary::marker { color: var(--purple); }
+.setup-help p { padding: 0 .85rem .75rem; }
+
+@media (max-width: 45rem) {
+  .setup-columns { grid-template-columns: 1fr; }
+}

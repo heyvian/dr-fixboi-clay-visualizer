@@ -1,10 +1,12 @@
 import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 
-const builtIndex = new URL('../dist/index.html', import.meta.url);
-const builtAssets = new URL('../dist/pages-assets/', import.meta.url);
-const publishedAssets = new URL('../pages-assets/', import.meta.url);
+const pages = ['index.html', 'grasshopper/index.html'];
+const build = new URL('../dist/', import.meta.url);
+const published = new URL('../', import.meta.url);
+const builtAssets = new URL('pages-assets/', build);
+const publishedAssets = new URL('pages-assets/', published);
 
-if (!existsSync(builtIndex) || !existsSync(builtAssets)) {
+if (!pages.every(page => existsSync(new URL(page, build))) || !existsSync(builtAssets)) {
   throw new Error('Run npm run build before updating GitHub Pages files.');
 }
 
@@ -18,5 +20,7 @@ for (const packageName of ['three', '@fontsource/archivo-black', '@fontsource/dm
   copyFileSync(new URL(`../node_modules/${packageName}/LICENSE`, import.meta.url), new URL(filename, licenses));
 }
 
-copyFileSync(builtIndex, new URL('../index.html', import.meta.url));
+for (const page of pages) {
+  copyFileSync(new URL(page, build), new URL(page, published));
+}
 writeFileSync(new URL('../.nojekyll', import.meta.url), '');

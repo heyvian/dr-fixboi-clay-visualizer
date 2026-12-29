@@ -1,9 +1,3 @@
-import '@fontsource/archivo-black/latin-400.css';
-import '@fontsource/dm-sans/latin-400.css';
-import '@fontsource/dm-sans/latin-700.css';
-import '@fontsource/ibm-plex-mono/latin-500.css';
-import '@fontsource/ibm-plex-mono/latin-700.css';
-import './style.css';
 import { version } from '../package.json';
 import { formatRaisedHeight } from './gcode.js';
 import { connectGrasshopper } from './grasshopper.js';
